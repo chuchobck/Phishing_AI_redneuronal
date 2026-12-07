@@ -5,12 +5,71 @@
 | 0 Auditoría y plan | Cerrada (2026-12-06) |
 | 1 + 2 Base y preparación | Cerrada (2026-12-06) |
 | 3 Red Keras | Cerrada (2026-12-07) · commit `eb41654` |
-| 4 + 5 Comparación y exportación | **Cerrada (2026-12-07)** |
-| 6 App | Siguiente (espera OK) |
-| 7 Notebook-manual y reproducibilidad | Pendiente |
+| 4 + 5 Comparación y exportación | Cerrada (2026-12-07) · commit `092c591` |
+| 6 App | **Cerrada (2026-12-07)** |
+| 7 Notebook-manual y reproducibilidad | Siguiente (espera OK) |
 | 8 Defensa | Pendiente |
 
 Repositorio: `chuchobck/Phishing_AI_redneuronal`, rama `claude/lucid-fermat-j7ufw6`. Desde la Fase 3 se hace commit y push al cerrar cada fase.
+
+---
+
+## Fase 6 — App web
+
+### Qué se hizo
+- `app.py` ampliado, no rehecho: se conservan el tema, las fuentes, la línea de metro, los ejemplos y el desplegable de las 13 variables.
+  - Un formulario (la URL) y un botón que clasifica con **los dos modelos a la vez**. Cada uno usa su preprocesamiento, cargado de `modelos/`: el RF con su pipeline (RobustScaler + One-Hot), la red con `preprocesador_red.joblib` (StandardScaler + One-Hot).
+  - **Resultados lado a lado:** dos tarjetas con el nombre de la clase (Legítima/Phishing, vía `codificador_clases.joblib`) y la franja "Los modelos coinciden: …" / "Los modelos no coinciden". La terminal de la línea de metro resume: PHISHING, LEGÍTIMA o SIN ACUERDO (en ámbar).
+  - **Probabilidad de la red** de la clase predicha: p si predice Phishing, 1 − p si predice Legítima. La del RF no se muestra (el enunciado no la pide).
+  - **Tabla de métricas de test** de los dos modelos, leída de `metricas.json`, con el resultado de McNemar (también del JSON). Siempre visible.
+  - Carga con `st.cache_resource` y rutas desde `Path(__file__).parent`. Los avisos de C++ de TensorFlow (oneDNN, CUDA) salen antes de que actúe `TF_CPP_MIN_LOG_LEVEL`, así que se redirige stderr mientras se importa Keras. La terminal del servidor queda limpia.
+  - **Errores sin traza:** si falta un archivo, se nombra cuál y cómo regenerarlo; también hay mensajes para TensorFlow no instalado, archivo dañado, `metricas.json` mal formado, URL vacía, sin dominio o malformada.
+- `requirements.txt` con versiones fijas: las de la app coinciden con `metricas.json`; las de los notebooks son las de tu PC (auditoría) salvo `scipy` e `ipykernel`, que son las del contenedor.
+- `README.md` nuevo (qué es, estructura, entorno con `python -m venv`, instalación, ejecución, archivos de `modelos/`, cómo regenerarlos, pruebas, limitaciones). `COMO_EJECUTAR.md` se eliminó: su contenido está en el README, sin la ruta de OneDrive de un integrante.
+- `pruebas/prueba_app.py`: prueba con `streamlit.testing.v1.AppTest`, sin navegador.
+
+### Archivos tocados
+| Archivo | Cambio |
+|---|---|
+| `app.py` | dos modelos, tarjetas, coincidencia, tabla de métricas, carga y errores |
+| `requirements.txt` | versiones fijas, con TensorFlow y Keras |
+| `README.md` | nuevo |
+| `COMO_EJECUTAR.md` | eliminado (consolidado en el README) |
+| `pruebas/prueba_app.py` | nuevo |
+| `docs/PROGRESO.md` | este registro |
+
+No se tocó el test ni se reentrenó nada; `modelos/` no cambió.
+
+### Pruebas (AppTest; también en un entorno virtual limpio con `pip install -r requirements.txt`, `pip check` sin conflictos)
+
+| Caso | Entrada | RF | Red | p red (clase predicha) | Coinciden |
+|---|---|---|---|---|---|
+| Legítima conocida | `https://www.wikipedia.org` | Legítima | Legítima | 0.952 | sí |
+| Phishing típico | `http://secure-paypal-login-verify.com/account/update` | Phishing | Phishing | 1.000 | sí |
+| Hosting compartido | `https://secure-bancopichincha-login.web.app` | Phishing | Phishing | 1.000 | sí |
+| IP | `http://192.168.10.5:8080/admin` | Phishing | Phishing | 1.000 | sí |
+| Punycode | `https://xn--pypal-4ve.com/signin` | Phishing | Phishing | 1.000 | sí |
+| Vacía | `""` | — | — | — | aviso "Escriba o pegue una URL…" |
+| Sin dominio | `hola mundo` | — | — | — | aviso "No se encontró un dominio…" |
+| Malformada | `http://[::1` | — | — | — | aviso "La URL no tiene un formato válido…" |
+| Desacuerdo | `club42.nl` | Phishing | Legítima | 0.748 | no |
+| Desacuerdo | `https://www.google.com` | Legítima | Phishing | 0.629 | no |
+
+Además: sin excepciones en ningún caso; la tabla de la app coincide con `metricas.json` (8 celdas, 4 decimales) en todas las pantallas; el botón de ejemplo funciona; con `preprocesador_red.joblib` oculto la app muestra "Faltan archivos en la carpeta modelos/: preprocesador_red.joblib…". Capturas revisadas en Chromium (escritorio 1280 px y móvil 400 px).
+
+### Comportamientos raros (para la demo y la defensa)
+- **Marcas legítimas:** `google.com` y `amazon.com` salen Phishing en la red (p = 0.63 y 0.62) y Legítima en el RF; `paypal.com` y `mail.google.com` salen Phishing en los dos. La variable `n_marcas` cuenta la marca aunque el dominio sea el oficial, y en la muestra las legítimas casi nunca contienen marcas. No usar esos dominios como "ejemplo legítimo" en la demo, o usarlos a propósito para explicar la limitación.
+- **IP y punycode dan p = 1.000 en la red:** `es_ip`/`punycode` = 1 se convierte en 44.7 tras escalar (2 casos de cada uno en train) y la sigmoid se satura. El RF también dice Phishing. Es el riesgo anotado en las fases 2–3: el resultado es razonable, pero la certeza del 100 % no está respaldada por datos.
+
+### Cosas a recordar
+- `DEMO.md` describe la app del RDA1 (un solo modelo, probabilidades del RF como "99,4 %" o "75,6 % de confianza"). Hay que reescribirlo en la Fase 8.
+- No probé la reejecución del notebook dentro del entorno virtual limpio (solo la app). La Fase 7 lo hará.
+
+### Cómo ejecutar
+Desde `phishguard/`: `python -m venv .venv`, activar, `python -m pip install -r requirements.txt`, `streamlit run app.py`. Detalle en `README.md`.
+
+### Qué sigue
+Fase 7: notebook-manual y reproducibilidad (glosario, "Cómo reproducir", ejecución limpia, zip de entrega).
 
 ---
 

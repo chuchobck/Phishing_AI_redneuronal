@@ -1,21 +1,36 @@
 """
-app.py — Aplicación web de PhishGuard (Fase 3).
+app.py — Aplicación web de PhishGuard (Proyecto 3).
 
-Recibe una URL, calcula sus variables con features.py (el mismo módulo usado
-en el entrenamiento) y la clasifica con el pipeline de Random Forest exportado
-en la Fase 2. La lógica de predicción no se modifica aquí: la app solo
-prepara la entrada, llama al modelo y presenta el resultado.
+Recibe una URL, calcula sus 13 variables con features.py (el mismo módulo usado
+en el entrenamiento) y la clasifica a la vez con los dos modelos exportados en
+modelos/:
+
+- Modelo tradicional: el Random Forest del RDA1. Es un pipeline de scikit-learn
+  que incluye su propio preprocesamiento (RobustScaler + One-Hot del TLD).
+- Red neuronal (Keras): pasa antes por su preprocesador guardado
+  (StandardScaler + One-Hot del TLD). Umbral 0.5.
+
+La app no reentrena ni transforma nada a mano: carga los archivos exportados
+por Proyecto3_Redes_Neuronales.ipynb y muestra los dos resultados lado a lado,
+si coinciden y las métricas de prueba leídas de modelos/metricas.json.
 
 Diseño: el dominio se dibuja como una línea de metro. Cada parte separada por
 puntos es una estación, las que tienen rasgos típicos de phishing se encienden
-y el veredicto del modelo es la estación terminal.
+y el veredicto de los dos modelos es la estación terminal.
 
 Ejecutar con:  streamlit run app.py
 """
 
+import contextlib
 import html
+import json
+import os
+import sys
 from pathlib import Path
 from urllib.parse import quote
+
+# Debe ir antes de importar TensorFlow/Keras: oculta sus mensajes informativos en la terminal
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 
 import joblib
 import pandas as pd
@@ -25,6 +40,14 @@ import features  # Normalización del host y extracción de las 13 variables
 
 # Única carpeta de modelos, relativa a este archivo (funciona desde cualquier directorio)
 DIR_MODELOS = Path(__file__).parent / "modelos"
+ARCHIVOS = {
+    "rf": "modelo_phishguard.pkl",           # pipeline: RobustScaler + One-Hot + Random Forest
+    "red": "modelo_red.keras",               # red neuronal E1
+    "prep_red": "preprocesador_red.joblib",  # StandardScaler + One-Hot de la red
+    "clases": "codificador_clases.joblib",   # LabelEncoder: 0 = Legítima, 1 = Phishing
+    "metricas": "metricas.json",             # métricas de prueba de los dos modelos
+}
+UMBRAL = 0.5  # la red predice Phishing si p >= 0.5
 
 # Ejemplos para la prueba rápida y la sustentación
 EJEMPLO_PHISHING = "paypal-secure-login.firebaseapp.com/verify"
@@ -67,7 +90,7 @@ ESTILOS = """
   --pg-hilo:rgba(242,239,230,.6);
   --pg-tinta:#F2EFE6; --pg-tenue:#A9B0CC;
   --pg-escarlata:#E21D2D; --pg-escarlata-texto:#FF8A80;
-  --pg-verde:#22B14C; --pg-verde-bloque:#17803A;
+  --pg-verde:#22B14C; --pg-verde-bloque:#17803A; --pg-verde-texto:#6EE08F;
   --pg-ambar:#FFC20E; --pg-cobalto:#1E5BFF;
   --pg-cond:'Barlow Condensed','Arial Narrow',sans-serif;
   --pg-icono-alerta:url("data:image/svg+xml,__ICONO_ALERTA__");
@@ -180,6 +203,38 @@ header[data-testid="stHeader"]{display:none}
 .pg-tabla td:nth-child(2){color:var(--pg-tenue);font-size:14px}
 .pg-tabla td:last-child,.pg-tabla th:last-child{text-align:right;font-weight:600}
 
+/* Los dos modelos no coinciden: línea y terminal en ámbar */
+.pg-ruta.pg-dividida{--linea:var(--pg-ambar);--bloque:var(--pg-ambar)}
+.pg-dividida .pg-terminal{color:var(--pg-fondo)}
+
+/* Coincidencia y tarjetas de los dos modelos */
+.pg-acuerdo{display:flex;align-items:center;gap:12px;margin-top:24px;padding:12px 18px;border-radius:10px;
+  font-family:var(--pg-cond);font-weight:700;font-size:20px;letter-spacing:.08em;text-transform:uppercase}
+.pg-acuerdo::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;background:currentColor}
+.pg-acuerdo.pg-si{color:var(--pg-tinta);border:1px solid var(--pg-hilo)}
+.pg-acuerdo.pg-si.pg-c-phishing::before{background:var(--pg-escarlata)}
+.pg-acuerdo.pg-si.pg-c-legitima::before{background:var(--pg-verde)}
+.pg-acuerdo.pg-no{color:var(--pg-ambar);border:1px solid var(--pg-ambar);background:rgba(255,194,14,.10)}
+.pg-modelos{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px}
+.pg-modelo{border:1px solid var(--pg-hilo);border-top:8px solid var(--tono);border-radius:10px;
+  padding:18px 24px 20px;display:flex;flex-direction:column}
+.pg-modelo.pg-c-phishing{--tono:var(--pg-escarlata);--tono-texto:var(--pg-escarlata-texto)}
+.pg-modelo.pg-c-legitima{--tono:var(--pg-verde);--tono-texto:var(--pg-verde-texto)}
+.pg-modelo-tipo{font-family:var(--pg-cond);font-weight:700;font-size:15px;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--pg-tenue)}
+.pg-modelo-nombre{font-size:20px;font-weight:600;margin-top:2px}
+.pg-modelo-clase{font-family:var(--pg-cond);font-weight:800;font-size:44px;letter-spacing:.04em;
+  line-height:1;margin-top:14px;color:var(--tono-texto)}
+.pg-modelo-prob{font-family:var(--pg-cond);font-weight:800;font-size:56px;line-height:1;margin-top:12px;
+  font-variant-numeric:tabular-nums}
+.pg-modelo-prob small{font-size:28px;margin-left:3px}
+.pg-modelo-detalle{margin-top:auto;padding-top:14px;color:var(--pg-tenue);font-size:15px;line-height:1.4}
+
+/* Métricas de prueba */
+.pg-metricas td:nth-child(2){color:var(--pg-tinta);font-size:16px}
+.pg-metricas td:not(:first-child),.pg-metricas th:not(:first-child){text-align:right;font-weight:600}
+.pg-fuente{color:var(--pg-tenue);font-size:15px;line-height:1.45;margin:10px 0 0}
+
 @keyframes pg-trazar{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @keyframes pg-aparecer{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.pg-via,.pg-est,.pg-terminal{animation:none}}
@@ -201,6 +256,7 @@ header[data-testid="stHeader"]{display:none}
   .pg-punto{align-self:start}
   .pg-rasgos{margin-top:4px}
   .pg-cifra{font-size:80px}
+  .pg-modelos{grid-template-columns:1fr}
 }
 </style>
 """
@@ -224,13 +280,78 @@ ESTILOS = ESTILOS.replace("__ICONO_ALERTA__", quote(_SVG_ALERTA)).replace(
 # ---------------------------------------------------------------------------
 # Modelo
 # ---------------------------------------------------------------------------
-@st.cache_resource
-def cargar_modelo():
-    """Carga el pipeline una sola vez (caché entre interacciones)."""
-    ruta = DIR_MODELOS / "modelo_phishguard.pkl"
-    if not ruta.exists():
-        raise FileNotFoundError(f"No se encontró el modelo en '{ruta}'.")
-    return joblib.load(ruta)
+class ArchivosFaltantes(Exception):
+    """Falta algún archivo exportado en modelos/."""
+
+
+@contextlib.contextmanager
+def silenciar_stderr():
+    """Oculta lo que TensorFlow escribe en la terminal al importarse (avisos de oneDNN y CUDA).
+
+    Esos avisos salen del código C++ antes de que TF_CPP_MIN_LOG_LEVEL tenga efecto,
+    así que se redirige la salida de errores a la nada mientras dura la carga.
+    """
+    try:
+        fd = sys.stderr.fileno()
+    except (AttributeError, OSError, ValueError):  # p. ej. una consola sin descriptor real
+        yield
+        return
+    copia = os.dup(fd)
+    try:
+        with open(os.devnull, "w") as nulo:
+            os.dup2(nulo.fileno(), fd)
+            yield
+    finally:
+        os.dup2(copia, fd)
+        os.close(copia)
+
+
+@st.cache_resource(show_spinner="Cargando los modelos (la primera vez tarda unos segundos)…")
+def cargar_modelos() -> dict:
+    """Carga una sola vez (caché entre interacciones) todo lo exportado en modelos/."""
+    faltan = [nombre for nombre in ARCHIVOS.values() if not (DIR_MODELOS / nombre).exists()]
+    if faltan:
+        raise ArchivosFaltantes(faltan)
+
+    with silenciar_stderr():
+        import keras  # importación diferida: TensorFlow tarda en cargar
+
+        red = keras.models.load_model(DIR_MODELOS / ARCHIVOS["red"], compile=False)
+
+    with open(DIR_MODELOS / ARCHIVOS["metricas"], encoding="utf-8") as archivo:
+        metricas = json.load(archivo)
+
+    return {
+        "rf": joblib.load(DIR_MODELOS / ARCHIVOS["rf"]),
+        "red": red,
+        "prep_red": joblib.load(DIR_MODELOS / ARCHIVOS["prep_red"]),
+        "clases": joblib.load(DIR_MODELOS / ARCHIVOS["clases"]),
+        "metricas": metricas,
+    }
+
+
+def predecir(modelos: dict, df_input: pd.DataFrame) -> dict:
+    """Clasifica una fila con los dos modelos, cada uno con su propio preprocesamiento."""
+    clases = modelos["clases"]
+
+    # Modelo tradicional: el pipeline aplica RobustScaler + One-Hot y luego el Random Forest
+    pred_rf = int(modelos["rf"].predict(df_input)[0])
+
+    # Red neuronal: StandardScaler + One-Hot guardados, luego la red (salida sigmoid = p de phishing)
+    x_red = modelos["prep_red"].transform(df_input).astype("float32")
+    p_phishing = float(modelos["red"].predict(x_red, verbose=0)[0, 0])
+    pred_red = int(p_phishing >= UMBRAL)
+
+    return {
+        "rf": {"pred": pred_rf, "clase": str(clases.inverse_transform([pred_rf])[0])},
+        "red": {
+            "pred": pred_red,
+            "clase": str(clases.inverse_transform([pred_red])[0]),
+            "p_phishing": p_phishing,
+            # Probabilidad de la clase predicha: p si predice Phishing, 1 − p si predice Legítima
+            "prob_clase": p_phishing if pred_red == 1 else 1 - p_phishing,
+        },
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -337,23 +458,96 @@ def formato_porcentaje(p: float) -> str:
     return f"{p * 100:.1f}".replace(".", ",")
 
 
-def mostrar_ruta(host: str, v: dict, es_phishing: bool, prob_phishing: float, prob_legitima: float):
-    """Dibuja el dominio como línea de metro con el veredicto como terminal."""
-    if es_phishing:
+def mostrar_ruta(host: str, v: dict, resultado: dict):
+    """Dibuja el dominio como línea de metro; la terminal resume a los dos modelos."""
+    pred_rf, pred_red = resultado["rf"]["pred"], resultado["red"]["pred"]
+    if pred_rf != pred_red:
+        clase, veredicto = "pg-dividida", "SIN ACUERDO"
+        etiqueta = "Un modelo indica phishing y el otro, legítima. Trate el enlace como sospechoso."
+    elif pred_rf == 1:
         clase, veredicto = "pg-phishing", "PHISHING"
-        cifra, etiqueta = formato_porcentaje(prob_phishing), "probabilidad estimada de phishing"
+        etiqueta = "Los dos modelos coinciden."
     else:
-        clase, veredicto = "pg-legitima", "LEGÍTIMO"
-        cifra, etiqueta = formato_porcentaje(prob_legitima), "confianza de que el sitio es legítimo"
+        clase, veredicto = "pg-legitima", "LEGÍTIMA"
+        etiqueta = "Los dos modelos coinciden."
 
     st.html(
         f'<div class="pg-titulo"><h2>Recorrido del dominio</h2><code>{html.escape(host)}</code></div>'
-        f'<div class="pg-ruta {clase}" role="img" '
-        f'aria-label="Resultado: {veredicto}, {cifra} por ciento">'
+        f'<div class="pg-ruta {clase}" role="img" aria-label="Resultado: {veredicto}. {etiqueta}">'
         f'<div class="pg-linea"><div class="pg-via"></div>{html_estaciones(calcular_estaciones(host, v))}</div>'
         f'<div class="pg-terminal"><span class="pg-veredicto">{veredicto}</span>'
-        f'<span class="pg-cifra">{cifra}<small>%</small></span>'
         f'<span class="pg-etq">{etiqueta}</span></div></div>'
+    )
+
+
+def mostrar_modelos(resultado: dict):
+    """Resultados lado a lado: si coinciden y la clase de cada modelo."""
+    rf, red = resultado["rf"], resultado["red"]
+    coinciden = rf["pred"] == red["pred"]
+
+    def tono(pred):
+        return "pg-c-phishing" if pred == 1 else "pg-c-legitima"
+
+    if coinciden:
+        acuerdo = (f'<div class="pg-acuerdo pg-si {tono(rf["pred"])}" data-coinciden="si">'
+                   f'Los modelos coinciden: {html.escape(rf["clase"])}</div>')
+    else:
+        acuerdo = '<div class="pg-acuerdo pg-no" data-coinciden="no">Los modelos no coinciden</div>'
+    prob = formato_porcentaje(red["prob_clase"])
+    st.html(
+        f"{acuerdo}"
+        '<div class="pg-modelos">'
+        f'<section class="pg-modelo {tono(rf["pred"])}" data-modelo="rf" data-clase="{html.escape(rf["clase"])}">'
+        '<span class="pg-modelo-tipo">Modelo tradicional</span>'
+        '<span class="pg-modelo-nombre">Random Forest</span>'
+        f'<span class="pg-modelo-clase">{html.escape(rf["clase"].upper())}</span>'
+        '<span class="pg-modelo-detalle">Preprocesamiento propio dentro del pipeline: '
+        "RobustScaler + One-Hot del TLD.</span></section>"
+        f'<section class="pg-modelo {tono(red["pred"])}" data-modelo="red" data-clase="{html.escape(red["clase"])}" '
+        f'data-prob="{red["prob_clase"]:.6f}">'
+        '<span class="pg-modelo-tipo">Red neuronal</span>'
+        '<span class="pg-modelo-nombre">Keras · 32 neuronas ReLU + salida sigmoid</span>'
+        f'<span class="pg-modelo-clase">{html.escape(red["clase"].upper())}</span>'
+        f'<span class="pg-modelo-prob">{prob}<small>%</small></span>'
+        f'<span class="pg-modelo-detalle">Probabilidad de que el enlace sea «{html.escape(red["clase"])}» '
+        f"(umbral {str(UMBRAL).replace('.', ',')}). Preprocesamiento propio: StandardScaler + One-Hot del TLD.</span>"
+        "</section></div>"
+    )
+
+
+def mostrar_metricas(metricas: dict):
+    """Tabla de métricas de prueba de los dos modelos, leída de modelos/metricas.json."""
+    filas_metricas = [("accuracy", "Accuracy"), ("precision", "Precision"), ("recall", "Recall"), ("f1", "F1")]
+    try:
+        rf, red = metricas["random_forest"]["test"], metricas["red_neuronal"]["test"]
+        filas = "".join(
+            f'<tr><td>{nombre}</td>'
+            f'<td data-modelo="rf" data-metrica="{clave}">{rf[clave]:.4f}</td>'
+            f'<td data-modelo="red" data-metrica="{clave}">{red[clave]:.4f}</td></tr>'
+            for clave, nombre in filas_metricas
+        ).replace(".", ",")
+        n_test = metricas["datos"]["filas_test"]
+        p_valor = metricas["mcnemar"]["p_valor"]
+    except (KeyError, TypeError, ValueError):
+        avisos(("El archivo <b>modelos/metricas.json</b> no tiene el formato esperado. "
+                "Vuelva a generarlo con el notebook.", "precaucion"))
+        return
+
+    if p_valor < 0.05:
+        lectura = "la diferencia entre los dos modelos es estadísticamente significativa"
+    else:
+        lectura = "la diferencia entre los dos modelos no es estadísticamente significativa: empatan"
+    n_test_texto = f"{n_test:,}".replace(",", " ")      # 1 000
+    p_texto = f"{p_valor:.3f}".replace(".", ",")         # 0,054
+    fuente = (
+        f"Medidas en {n_test_texto} dominios de prueba que ningún modelo vio al entrenar (umbral 0,5). "
+        f"Prueba de McNemar: p = {p_texto}, {lectura}. Fuente: modelos/metricas.json."
+    )
+    st.html(
+        '<div class="pg-titulo"><h2>Desempeño en el conjunto de prueba</h2></div>'
+        '<table class="pg-tabla pg-metricas"><thead><tr><th>Métrica (clase phishing)</th>'
+        "<th>Random Forest</th><th>Red neuronal</th></tr></thead>"
+        f'<tbody>{filas}</tbody></table><p class="pg-fuente">{fuente}</p>'
     )
 
 
@@ -416,18 +610,31 @@ def usar_ejemplo(url: str):
 # ---------------------------------------------------------------------------
 st.html(ESTILOS)
 
-try:
-    pipeline = cargar_modelo()
-except Exception as error:  # Sin modelo la app no puede funcionar
-    avisos((f"No se pudo cargar el modelo: {html.escape(str(error))}", "precaucion"))
-    st.stop()
-
 st.html(
     '<header class="pg-cab"><span class="pg-marca" aria-hidden="true"></span>'
     '<span class="pg-app">PHISHGUARD</span>'
     '<span class="pg-promesa">Revisa el dominio de un enlace antes de hacer clic. '
     "No abre la página ni descarga nada.</span></header>"
 )
+
+try:
+    modelos = cargar_modelos()
+except ArchivosFaltantes as faltantes:
+    avisos((
+        "Faltan archivos en la carpeta <b>modelos/</b>: "
+        + ", ".join(f"<b>{html.escape(n)}</b>" for n in faltantes.args[0])
+        + ". Ejecute las secciones 7 y 8 de <b>Proyecto3_Redes_Neuronales.ipynb</b> para generarlos.",
+        "precaucion",
+    ))
+    st.stop()
+except ImportError:
+    avisos(("No se pudo cargar TensorFlow/Keras. Instale las dependencias con "
+            "<b>pip install -r requirements.txt</b>.", "precaucion"))
+    st.stop()
+except Exception as error:  # archivo dañado o de otra versión: mensaje claro, sin traza
+    avisos((f"No se pudieron cargar los modelos de <b>modelos/</b> ({html.escape(type(error).__name__)}). "
+            "Vuelva a generarlos con el notebook.", "precaucion"))
+    st.stop()
 
 # Formulario: campo de URL y botón de análisis
 with st.form("formulario_url", border=False):
@@ -460,70 +667,73 @@ with col_ej2:
         help="Ejemplo de sitio legítimo",
     )
 
+
+def analizar(url_input: str):
+    """Valida la entrada, clasifica con los dos modelos y muestra el resultado."""
+    if not url_input.strip():
+        mostrar_ruta_vacia()
+        avisos(("Escriba o pegue una URL antes de analizar. Ejemplo: <b>paypal.com</b>", "precaucion"))
+        return
+
+    try:
+        # Paso 1: normalización y extracción de características (features.py)
+        host_normalizado = features.normalizar_host(url_input)
+        vector_features = features.extraer_features(url_input)
+    except ValueError:
+        # urlparse lanza ValueError con URLs malformadas (p. ej. "http://[::1")
+        mostrar_ruta_vacia()
+        avisos(("La URL no tiene un formato válido. Revísela e intente de nuevo.", "precaucion"))
+        return
+
+    # Un dominio real no tiene espacios y tiene al menos un punto (o es una IP)
+    if not host_normalizado or " " in host_normalizado or "." not in host_normalizado:
+        mostrar_ruta_vacia()
+        avisos((
+            "No se encontró un dominio en el texto ingresado. "
+            "Ejemplos válidos: <b>paypal.com</b> o <b>https://www.puce.edu.ec</b>",
+            "precaucion",
+        ))
+        return
+
+    try:
+        # Paso 2: DataFrame de una fila con las columnas en el orden de los modelos
+        df_input = pd.DataFrame([vector_features])[features.COLUMNAS_MODELO]
+        # Paso 3: inferencia con los dos modelos, cada uno con su preprocesamiento
+        resultado = predecir(modelos, df_input)
+    except Exception as error:
+        mostrar_ruta_vacia()
+        avisos((f"Ocurrió un error al analizar la URL ({html.escape(type(error).__name__)}). "
+                "Intente con otro enlace.", "precaucion"))
+        return
+
+    # Paso 4: resultados lado a lado
+    mostrar_ruta(host_normalizado, vector_features, resultado)
+    mostrar_modelos(resultado)
+
+    mensajes = []
+    if resultado["rf"]["pred"] == 1 or resultado["red"]["pred"] == 1:
+        mensajes.append(("No ingrese contraseñas, credenciales ni datos bancarios en este dominio.", "peligro"))
+    if resultado["rf"]["pred"] != resultado["red"]["pred"]:
+        mensajes.append(("Los modelos no coinciden: el dominio tiene rasgos mixtos. "
+                         "Verifique el remitente antes de abrirlo.", "precaucion"))
+    mensajes.append((
+        NOTA_PRIMER_FILTRO
+        + " Las estaciones marcadas son rasgos del dominio; los modelos deciden con las 13 variables.",
+        "nota",
+    ))
+    avisos(*mensajes)
+
+    with st.expander("Ver las 13 variables que reciben los dos modelos"):
+        mostrar_variables(vector_features)
+
+
 # Inferencia y resultados
 debe_analizar = boton_analizar or st.session_state.pop("analizar_ejemplo", False)
-url_input = st.session_state.get("url", "")
-
-if not debe_analizar:
+if debe_analizar:
+    analizar(st.session_state.get("url", ""))
+else:
     mostrar_ruta_vacia()
     avisos((NOTA_PRIMER_FILTRO, "nota"))
-    st.stop()
 
-if not url_input.strip():
-    mostrar_ruta_vacia()
-    avisos(("Escriba o pegue una URL antes de analizar. Ejemplo: <b>paypal.com</b>", "precaucion"))
-    st.stop()
-
-try:
-    # Paso 1: normalización y extracción de características (features.py)
-    host_normalizado = features.normalizar_host(url_input)
-    vector_features = features.extraer_features(url_input)
-except ValueError:
-    # urlparse lanza ValueError con URLs malformadas (p. ej. "http://[::1")
-    mostrar_ruta_vacia()
-    avisos(("La URL no tiene un formato válido. Revísela e intente de nuevo.", "precaucion"))
-    st.stop()
-
-# Un dominio real no tiene espacios y tiene al menos un punto (o es una IP)
-if not host_normalizado or " " in host_normalizado or "." not in host_normalizado:
-    mostrar_ruta_vacia()
-    avisos((
-        "No se encontró un dominio en el texto ingresado. "
-        "Ejemplos válidos: <b>paypal.com</b> o <b>https://www.puce.edu.ec</b>",
-        "precaucion",
-    ))
-    st.stop()
-
-try:
-    # Paso 2: DataFrame de una fila con las columnas en el orden del modelo
-    df_input = pd.DataFrame([vector_features])[features.COLUMNAS_MODELO]
-
-    # Paso 3: inferencia con el pipeline (escalado + One-Hot + Random Forest)
-    prediccion = pipeline.predict(df_input)[0]
-    probabilidades = pipeline.predict_proba(df_input)[0]
-except Exception as error:
-    mostrar_ruta_vacia()
-    avisos((f"Ocurrió un error al analizar la URL: {html.escape(str(error))}", "precaucion"))
-    st.stop()
-
-prob_legitima, prob_phishing = probabilidades[0], probabilidades[1]
-es_phishing = prediccion == 1
-
-# Paso 4: veredicto
-mostrar_ruta(host_normalizado, vector_features, es_phishing, prob_phishing, prob_legitima)
-
-nota_resultado = (
-    NOTA_PRIMER_FILTRO
-    + " Las estaciones marcadas son rasgos del dominio; el modelo decide con las 13 variables.",
-    "nota",
-)
-if es_phishing:
-    avisos(
-        ("No ingrese contraseñas, credenciales ni datos bancarios en este dominio.", "peligro"),
-        nota_resultado,
-    )
-else:
-    avisos(nota_resultado)
-
-with st.expander("Ver las 13 variables que recibe el modelo"):
-    mostrar_variables(vector_features)
+# Siempre visible: métricas de prueba de los dos modelos (de modelos/metricas.json)
+mostrar_metricas(modelos["metricas"])
