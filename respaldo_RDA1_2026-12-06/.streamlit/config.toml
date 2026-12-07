@@ -1,0 +1,54 @@
+# Tema visual de PhishGuard: mapa de metro nocturno.
+# Las fuentes se sirven desde static/fonts para que la app funcione sin internet.
+
+[server]
+enableStaticServing = true
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "dark"
+primaryColor = "#E21D2D"
+backgroundColor = "#0B1230"
+secondaryBackgroundColor = "#131C42"
+textColor = "#F2EFE6"
+borderColor = "#9A9AA0"
+showWidgetBorder = true
+baseRadius = "10px"
+font = "Barlow"
+headingFont = "Barlow Condensed"
+linkColor = "#7EA2FF"
+
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/fonts/Barlow-400.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/fonts/Barlow-500.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/fonts/Barlow-600.woff2"
+weight = 600
+
+[[theme.fontFaces]]
+family = "Barlow Condensed"
+url = "app/static/fonts/BarlowCondensed-600.woff2"
+weight = 600
+
+[[theme.fontFaces]]
+family = "Barlow Condensed"
+url = "app/static/fonts/BarlowCondensed-700.woff2"
+weight = 700
+
+[[theme.fontFaces]]
+family = "Barlow Condensed"
+url = "app/static/fonts/BarlowCondensed-800.woff2"
+weight = 800

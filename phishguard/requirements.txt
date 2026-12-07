@@ -1,0 +1,13 @@
+# Requiere Python 3.11 o superior (exigido por scikit-learn 1.9).
+
+# Aplicación web (app.py)
+streamlit>=1.40,<2
+pandas>=2.0
+numpy>=1.26
+joblib>=1.3
+# Misma versión con la que se entrenó y exportó modelo_phishguard.pkl
+scikit-learn==1.9.1
+
+# Solo para ejecutar los notebooks (gráficos de EDA y modelado)
+matplotlib>=3.7
+seaborn>=0.12
