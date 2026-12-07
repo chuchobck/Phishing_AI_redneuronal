@@ -21,10 +21,8 @@ phishguard/
 ├── modelos/                            archivos que carga la app (ver abajo)
 ├── pruebas/prueba_app.py               prueba automática de la app, sin navegador
 ├── DEMO.md                             guion de la demo (3 minutos)
-├── armar_entrega.ps1                   arma Entrega_Proyecto3.zip (ver docs/CONTENIDO_ENTREGA.md)
 ├── notebooks/                          notebooks del RDA1 (01 EDA, 02 modelado)
-├── static/fonts/, .streamlit/          fuentes y tema visual
-└── docs/                               auditoría (citada en el notebook) y documentos de trabajo
+└── static/fonts/, .streamlit/          fuentes y tema visual
 ```
 
 ## Instalación (solo la primera vez)
@@ -94,16 +92,6 @@ python pruebas/prueba_app.py
 ```
 
 Analiza URLs legítimas, de phishing, en hosting compartido, con IP, con punycode, vacías e inválidas. Comprueba que no haya excepciones, que la tabla coincida con `metricas.json` y que un archivo faltante dé un mensaje claro.
-
-## Armar el ZIP de entrega
-
-En Windows, desde PowerShell:
-
-```
-powershell -ExecutionPolicy Bypass -File .\armar_entrega.ps1
-```
-
-Crea `Entrega_Proyecto3.zip` junto al script, con una carpeta `phishguard/` y solo los archivos listados en `docs/CONTENIDO_ENTREGA.md`. No incluye el informe del RDA1, cachés ni el entorno virtual.
 
 ## Limitaciones
 

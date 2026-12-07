@@ -30,7 +30,6 @@ $Archivos = @(
     "pruebas/prueba_app.py",
     "notebooks/01_EDA_PhishGuard.ipynb",
     "notebooks/02_Modelado_PhishGuard.ipynb",
-    "docs/AUDITORIA_FASE0.md",
     "modelos/modelo_red.keras",
     "modelos/preprocesador_red.joblib",
     "modelos/modelo_phishguard.pkl",

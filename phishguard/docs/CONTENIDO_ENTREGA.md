@@ -23,8 +23,7 @@ El ZIP `Entrega_Proyecto3.zip` se arma con `armar_entrega.ps1`, desde la carpeta
 | `static/fonts/*.woff2` | fuentes de la app (funciona sin internet) |
 | `.streamlit/config.toml` | tema visual y servidor de las fuentes |
 | `pruebas/prueba_app.py` | prueba automática de la app (AppTest) |
-| `notebooks/01_EDA_PhishGuard.ipynb`, `notebooks/02_Modelado_PhishGuard.ipynb` | origen de la muestra y del Random Forest; el README y la sección 10 del notebook los citan |
-| `docs/AUDITORIA_FASE0.md` | evidencia citada en el notebook (secciones 2.3, 5 y 9: fuga, agrupación de TLD, vectores repetidos) |
+| `notebooks/01_EDA_PhishGuard.ipynb`, `notebooks/02_Modelado_PhishGuard.ipynb` | origen de la muestra y del Random Forest; el README y el notebook (secciones 2.3 y 10) los citan |
 
 ## Qué NO va
 
@@ -32,15 +31,21 @@ El ZIP `Entrega_Proyecto3.zip` se arma con `armar_entrega.ps1`, desde la carpeta
 |---|---|
 | `Informe_PhishGuard.pdf`, `Informe_PhishGuard.docx`, `Informe_PhishGuard_backup.docx` | informe del RDA1, ya entregado |
 | `capturas/` | capturas de la app del RDA1 (ya no reflejan la app actual) |
-| `docs/PLAN_FASES.md`, `docs/PROGRESO.md`, `docs/CONTENIDO_ENTREGA.md` | documentos de trabajo del grupo |
+| `docs/` (`AUDITORIA_FASE0.md`, `PLAN_FASES.md`, `PROGRESO.md`, `CONTENIDO_ENTREGA.md`) | documentos de trabajo del grupo. Ningún archivo del ZIP los cita: las cifras de la auditoría que usa el notebook se recalculan o se explican en él |
 | `armar_entrega.ps1`, `Entrega_Proyecto3.zip` | herramienta de armado y su propio resultado |
 | `__pycache__/`, `.ipynb_checkpoints/` | archivos temporales de Python y Jupyter |
 | `.venv/` | entorno virtual: se recrea con `requirements.txt` |
 | `../respaldo_RDA1_2026-12-06/` | respaldo local, fuera de `phishguard/` |
 
-## Decisiones a confirmar por el grupo
+## Cómo armarlo
 
-- **`notebooks/` y `docs/AUDITORIA_FASE0.md` van incluidos** porque el notebook y el README los citan. Si el docente pide solo lo mínimo, se pueden quitar de la lista en `armar_entrega.ps1`. En ese caso hay que borrar las referencias del README (sección "Regenerar los modelos") y del notebook (secciones 2.3, 5, 9 y 10).
+En Windows, desde PowerShell, en la carpeta `phishguard/`:
+
+```
+powershell -ExecutionPolicy Bypass -File .rmar_entrega.ps1
+```
+
+Crea `Entrega_Proyecto3.zip` junto al script (25 archivos), con una carpeta `phishguard/`.
 
 ## Comprobación después de armar el ZIP
 

@@ -51,10 +51,15 @@ No se pudo ejecutar PowerShell en el contenedor: la descarga de PowerShell porta
 | `../.gitignore` | ignora `Entrega_Proyecto3.zip` |
 | `docs/PROGRESO.md` | este registro |
 
+### Ajuste posterior (2026-12-07)
+- `docs/AUDITORIA_FASE0.md` sale del ZIP; los notebooks 01 y 02 siguen dentro. El ZIP queda con 25 archivos.
+- El notebook ya no cita la auditoría: la sección 2.3 remite al notebook 01, la 5 explica de dónde sale el dato, y la 9 tiene una celda nueva que recalcula los 184 vectores con ambas etiquetas (1 487 filas). En 7.5 solo cambió la cita "(auditoría 2.7)" por "(sección 9)"; el texto de la conclusión es el mismo.
+- El README ya no menciona `armar_entrega.ps1` ni `docs/`; cómo armar el ZIP queda en `docs/CONTENIDO_ENTREGA.md`.
+- Verificado: notebook reejecutado en el venv limpio sin errores y con las mismas cifras. El ZIP armado y descomprimido no tiene ninguna referencia a archivos que quedan fuera, y las pruebas de la app pasan desde esa copia. El notebook 01 sigue necesitando el CSV original de PhiUSIIL para regenerar la muestra; está documentado y no va en el ZIP por tamaño.
+
 ### Pendientes
 - Ejecutar `armar_entrega.ps1` en Windows y revisar el ZIP (pasos al final de `docs/CONTENIDO_ENTREGA.md`).
 - Confirmar en tu PC que ya no aparece "--- Logging error ---" al lanzar la app.
-- Decidir si `notebooks/` y `docs/AUDITORIA_FASE0.md` van en el ZIP (incluidos por defecto porque se citan).
 - Opcional: reejecutar el notebook en tu PC para que la celda de versiones muestre Python 3.13.5 (ahora muestra 3.13.18, del contenedor).
 - Fase 8: `docs/DEFENSA.md`, simulacro.
 
