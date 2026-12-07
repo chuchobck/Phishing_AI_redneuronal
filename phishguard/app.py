@@ -21,16 +21,20 @@ y el veredicto de los dos modelos es la estación terminal.
 Ejecutar con:  streamlit run app.py
 """
 
-import contextlib
 import html
 import json
+import logging
 import os
-import sys
 from pathlib import Path
 from urllib.parse import quote
 
-# Debe ir antes de importar TensorFlow/Keras: oculta sus mensajes informativos en la terminal
-os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
+# Deben fijarse ANTES de importar TensorFlow/Keras (funciona igual en Windows y Linux):
+# - TF_CPP_MIN_LOG_LEVEL=3: solo errores graves del código C++ de TensorFlow.
+# - TF_ENABLE_ONEDNN_OPTS=0: desactiva las optimizaciones oneDNN y su aviso al arrancar.
+#   Puede cambiar la probabilidad de la red en la 7.ª cifra decimal, nunca la clase
+#   (comprobado con las 1 000 filas de test: misma predicción en todas).
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
+os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
 
 import joblib
 import pandas as pd
@@ -284,26 +288,19 @@ class ArchivosFaltantes(Exception):
     """Falta algún archivo exportado en modelos/."""
 
 
-@contextlib.contextmanager
-def silenciar_stderr():
-    """Oculta lo que TensorFlow escribe en la terminal al importarse (avisos de oneDNN y CUDA).
+def silenciar_logs_tensorflow():
+    """Baja a ERROR los registros de Python de TensorFlow y absl (avisos de deprecación, GPU…).
 
-    Esos avisos salen del código C++ antes de que TF_CPP_MIN_LOG_LEVEL tenga efecto,
-    así que se redirige la salida de errores a la nada mientras dura la carga.
+    Usa solo el módulo logging: no toca stderr, así que no interfiere con la terminal
+    ni con los manejadores de logging de Streamlit en Windows.
     """
+    logging.getLogger("tensorflow").setLevel(logging.ERROR)
     try:
-        fd = sys.stderr.fileno()
-    except (AttributeError, OSError, ValueError):  # p. ej. una consola sin descriptor real
-        yield
-        return
-    copia = os.dup(fd)
-    try:
-        with open(os.devnull, "w") as nulo:
-            os.dup2(nulo.fileno(), fd)
-            yield
-    finally:
-        os.dup2(copia, fd)
-        os.close(copia)
+        import absl.logging  # absl-py se instala con TensorFlow
+
+        absl.logging.set_verbosity(absl.logging.ERROR)
+    except ImportError:
+        pass
 
 
 @st.cache_resource(show_spinner="Cargando los modelos (la primera vez tarda unos segundos)…")
@@ -313,10 +310,11 @@ def cargar_modelos() -> dict:
     if faltan:
         raise ArchivosFaltantes(faltan)
 
-    with silenciar_stderr():
-        import keras  # importación diferida: TensorFlow tarda en cargar
+    silenciar_logs_tensorflow()
+    import keras  # importación diferida: TensorFlow tarda en cargar
 
-        red = keras.models.load_model(DIR_MODELOS / ARCHIVOS["red"], compile=False)
+    silenciar_logs_tensorflow()  # TensorFlow puede reajustar sus niveles al importarse
+    red = keras.models.load_model(DIR_MODELOS / ARCHIVOS["red"], compile=False)
 
     with open(DIR_MODELOS / ARCHIVOS["metricas"], encoding="utf-8") as archivo:
         metricas = json.load(archivo)

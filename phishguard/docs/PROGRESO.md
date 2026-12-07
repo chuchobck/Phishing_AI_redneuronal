@@ -6,11 +6,57 @@
 | 1 + 2 Base y preparación | Cerrada (2026-12-06) |
 | 3 Red Keras | Cerrada (2026-12-07) · commit `eb41654` |
 | 4 + 5 Comparación y exportación | Cerrada (2026-12-07) · commit `092c591` |
-| 6 App | **Cerrada (2026-12-07)** |
-| 7 Notebook-manual y reproducibilidad | Siguiente (espera OK) |
-| 8 Defensa | Pendiente |
+| 6 App | Cerrada (2026-12-07) · commit `8c657b3` |
+| 7 Notebook-manual y entrega | **Cerrada (2026-12-07)** |
+| 8 Defensa | Siguiente (espera OK) |
 
 Repositorio: `chuchobck/Phishing_AI_redneuronal`, rama `claude/lucid-fermat-j7ufw6`. Desde la Fase 3 se hace commit y push al cerrar cada fase.
+
+---
+
+## Fase 7 — Notebook-manual final y entrega
+
+### Qué se hizo
+- **Notebook** (61 celdas):
+  - Índice actualizado y glosario completo (sección 0), que ahora incluye binary cross-entropy, Adam, Dropout, validación, umbral, F1 y McNemar.
+  - Comentarios en todas las celdas de código que no tenían.
+  - Formato manual completo en las decisiones que faltaban: E1–E3, E4–E5, 7.2, 7.3 y 7.4.
+  - Sección nueva **9. Limitaciones conocidas**, con una celda que lo demuestra usando los modelos exportados y URLs escritas a mano, sin el conjunto de prueba: marcas en dominios oficiales (`n_marcas = 1` vale 9,1 tras escalar; la red marca google.com y amazon.com), saturación con IP y punycode (44,7 → p = 1.000) y por qué E5 no se adoptó, uso solo del dominio, hosting compartido.
+  - Sección **10. Cómo reproducir**: entorno virtual, semillas, qué se sobrescribe y los avisos de TensorFlow.
+  - La conclusión 7.5 no se cambió.
+- **Ejecución completa en el entorno virtual limpio** (creado solo con `requirements.txt`, con el kernel del propio venv; ≈ 3 min 20 s): 0 errores, salidas guardadas. Mismas cifras que en las fases 3–5:
+  - Validación de E1: F1 0.7945 con N = 25; las 5 redes dan diferencia 0 al reentrenar.
+  - Test: red 0.8530 / 0.9474 / 0.6545 / 0.7742; RF 0.8390 / 0.9409 / 0.6208 / 0.7480.
+  - McNemar: b = 30, c = 16, p = 0.0541.
+  - `metricas.json` sin cambios. En `predicciones_test.csv` solo cambian decimales del RF del orden de 2e-16 (`n_jobs=-1`); la red es idéntica.
+- **App, corrección para Windows:** se quitó la redirección de stderr. Ahora se fijan `TF_CPP_MIN_LOG_LEVEL=3` y `TF_ENABLE_ONEDNN_OPTS=0` antes de importar TensorFlow, y los loggers `tensorflow` y `absl` se bajan a ERROR. Comprobado:
+  - Con oneDNN desactivado, la probabilidad de la red cambia como máximo 1.3e-07 y la clase es la misma en las 1 000 filas de test (el caso más cercano está a 0.0048 del umbral).
+  - Las pruebas AppTest pasan igual.
+  - En Linux desaparece el aviso de oneDNN; quedan dos líneas de C++ ("Could not find cuda drivers…") que TensorFlow escribe antes de inicializar sus logs y que no se pueden quitar sin tocar stderr. No aparece ningún "Logging error".
+- **`DEMO.md` reescrito** para la app de dos modelos: guion de 3 minutos (wikipedia.org, phishing típico, hosting compartido, club42.nl) con la nota sobre google.com y una tabla de resultados ya probados.
+- **README:** sección "Armar el ZIP", aviso sobre las líneas de TensorFlow, estructura y limitaciones. **requirements.txt:** nota sobre absl-py.
+- **Entrega:** `docs/CONTENIDO_ENTREGA.md` (qué va y qué no, con motivo) y `armar_entrega.ps1` (rutas relativas a `$PSScriptRoot`, comprueba que no falte nada, copia a una carpeta temporal, excluye `__pycache__`/`.ipynb_checkpoints` y crea el ZIP con `ZipFile`, que incluye `.streamlit/`). `.gitignore` ignora el ZIP.
+
+### Cómo se probó el script de entrega
+No se pudo ejecutar PowerShell en el contenedor: la descarga de PowerShell portable fue bloqueada por los permisos del entorno. Se reprodujo su lógica en Python, leyendo las listas del propio `.ps1`. El ZIP resultante tiene 26 archivos y 2,6 MB. Descomprimido en otra carpeta, `pruebas/prueba_app.py` pasó completo desde esa copia con el venv limpio. **Pendiente:** ejecutar `armar_entrega.ps1` en tu PC.
+
+### Archivos tocados
+| Archivo | Cambio |
+|---|---|
+| `Proyecto3_Redes_Neuronales.ipynb` | manual completo, secciones 9–10, reejecutado en venv limpio |
+| `app.py` | logs de TensorFlow sin tocar stderr |
+| `DEMO.md`, `README.md`, `requirements.txt` | reescrito / actualizados |
+| `docs/CONTENIDO_ENTREGA.md`, `armar_entrega.ps1` | nuevos |
+| `modelos/modelo_red.keras`, `modelos/predicciones_test.csv` | reescritos por la ejecución (mismos pesos y predicciones) |
+| `../.gitignore` | ignora `Entrega_Proyecto3.zip` |
+| `docs/PROGRESO.md` | este registro |
+
+### Pendientes
+- Ejecutar `armar_entrega.ps1` en Windows y revisar el ZIP (pasos al final de `docs/CONTENIDO_ENTREGA.md`).
+- Confirmar en tu PC que ya no aparece "--- Logging error ---" al lanzar la app.
+- Decidir si `notebooks/` y `docs/AUDITORIA_FASE0.md` van en el ZIP (incluidos por defecto porque se citan).
+- Opcional: reejecutar el notebook en tu PC para que la celda de versiones muestre Python 3.13.5 (ahora muestra 3.13.18, del contenedor).
+- Fase 8: `docs/DEFENSA.md`, simulacro.
 
 ---
 
