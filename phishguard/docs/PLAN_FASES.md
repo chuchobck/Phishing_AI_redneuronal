@@ -9,6 +9,7 @@ Basado en `AUDITORIA_FASE0.md`. Entrega: lunes 2026-12-07.
 - La regresión logística aparece como **referencia solo en el notebook**, no en la app.
 - La justificación del RF dice que en CV la logística ganaba en recall y que el RF se eligió por precision.
 - Al empezar cada fase se releen este plan y `PROGRESO.md`; al cerrarla se actualiza `PROGRESO.md`.
+- **Fase 3 (aprobado 2026-12-07):** experimentos E1 [32] · E2 [64] · E3 [64,32] · E4 ganadora + Dropout 0.3 · E5 vigente + recorte ±5 (`FunctionTransformer(np.clip, kw_args=...)`, solo en el preprocesador de la red). Regla: **F1 de validación** de phishing; empate < 0.01 → menos parámetros; E4/E5 solo si suben ≥ 0.01. N = epoch del mínimo de `val_loss` con 100 epochs de exploración. Reemplaza la regla de `val_loss` y el E5 con `class_weight` de abajo.
 - Retroalimentación del docente: ninguna conocida. Entrega: lunes 07 dic, hora sin confirmar. Demo en este equipo.
 
 ## Razonamiento del orden
