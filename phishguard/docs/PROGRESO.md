@@ -7,10 +7,27 @@
 | 3 Red Keras | Cerrada (2026-12-07) · commit `eb41654` |
 | 4 + 5 Comparación y exportación | Cerrada (2026-12-07) · commit `092c591` |
 | 6 App | Cerrada (2026-12-07) · commit `8c657b3` |
-| 7 Notebook-manual y entrega | **Cerrada (2026-12-07)** |
-| 8 Defensa | Siguiente (espera OK) |
+| 7 Notebook-manual y entrega | Cerrada (2026-12-07) · commits `ff4b946`, `2acd23c` |
+| 8 Defensa | **Cerrada (2026-12-07)** |
 
 Repositorio: `chuchobck/Phishing_AI_redneuronal`, rama `claude/lucid-fermat-j7ufw6`. Desde la Fase 3 se hace commit y push al cerrar cada fase.
+
+---
+
+## Fase 8 — Preparación de la defensa
+
+### Qué se hizo
+- `docs/DEFENSA.md`:
+  - resumen de una página: problema, datos, las dos soluciones, la tabla de test, McNemar p = 0,054 (empate) y 5 frases clave;
+  - guion de unos 8 minutos con tiempos: Wismar (NB §1–4), James (NB §5–6) y Carlos (NB §7), más 3 minutos de demo;
+  - 40 preguntas con respuesta corta en los grupos A–F y 9 preguntas trampa con respuesta honesta, cada una con la sección del notebook que la respalda;
+  - plan B y lista de comprobación del día.
+- `docs/capturas_demo/`: 5 capturas de la app actual, una por caso de la demo (wikipedia, phishing típico, hosting compartido, club42.nl, google.com). Son el plan B si falla la demo en vivo.
+- No se tocaron el notebook, la app ni los modelos. Las cifras se copiaron del notebook y de `metricas.json`.
+
+### Pendientes
+- Hacer el simulacro: cada integrante responde preguntas de una parte que no presenta.
+- Siguen pendientes los de la Fase 7 en Windows: `armar_entrega.ps1` y confirmar que ya no aparece el "Logging error".
 
 ---
 
