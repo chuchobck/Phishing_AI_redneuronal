@@ -1,0 +1,7 @@
+﻿__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+.env
+respaldo_RDA1_2026-12-06/
