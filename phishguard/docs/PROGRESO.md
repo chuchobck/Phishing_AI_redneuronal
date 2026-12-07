@@ -4,11 +4,70 @@
 |---|---|
 | 0 Auditoría y plan | Cerrada (2026-12-06) |
 | 1 + 2 Base y preparación | Cerrada (2026-12-06) |
-| 3 Red Keras | **Cerrada (2026-12-07)** |
-| 4 + 5 Comparación y exportación | Siguiente (espera OK) |
-| 6 App | Pendiente |
+| 3 Red Keras | Cerrada (2026-12-07) · commit `eb41654` |
+| 4 + 5 Comparación y exportación | **Cerrada (2026-12-07)** |
+| 6 App | Siguiente (espera OK) |
 | 7 Notebook-manual y reproducibilidad | Pendiente |
 | 8 Defensa | Pendiente |
+
+Repositorio: `chuchobck/Phishing_AI_redneuronal`, rama `claude/lucid-fermat-j7ufw6`. Desde la Fase 3 se hace commit y push al cerrar cada fase.
+
+---
+
+## Fases 4 + 5 — Comparación en test y exportación
+
+### Qué se hizo
+- **Sección 7:** evaluación **única** en test de la red E1 (la misma que se exporta, sin reentrenar) y del RF exportado; umbral 0.5. Las probabilidades y predicciones de red, RF y logística se guardan en `modelos/predicciones_test.csv`, y todo lo demás (tabla, matrices, McNemar, errores, subgrupos) se calcula leyendo ese archivo. Solo una celda llama a `predict` sobre `X_test_red`.
+- **Sección 8:** exportación a `modelos/` y celda de recarga con comprobaciones (`assert`) y una URL de punta a punta por `features.py`.
+- **Una sola ruta para el RF:** las 4 copias de `modelo_phishguard.pkl` daban las mismas predicciones en las 5 000 filas (probabilidades iguales hasta 4e-16; la diferencia viene de `n_jobs=-1`). Queda solo `modelos/modelo_phishguard.pkl`. La carpeta `modelo/` pasó a llamarse `modelos/`.
+- `app.py`: carga el RF desde `Path(__file__).parent / "modelos"` (funciona aunque se lance desde otro directorio; probado). Se quitó `import os`, que ya no se usaba.
+- `notebooks/02_Modelado_PhishGuard.ipynb`: la celda de exportación guarda solo en `../modelos/modelo_phishguard.pkl`. Se vació su salida antigua, porque mostraba las rutas viejas; no se reejecutó el notebook 02.
+- En el contenedor se instaló también `streamlit==1.67.0` (la versión de tu PC) para probar que `app.py` carga el modelo.
+
+### Archivos tocados
+| Archivo | Cambio |
+|---|---|
+| `Proyecto3_Redes_Neuronales.ipynb` | secciones 7 y 8 nuevas; `DIR_MODELO = modelos/`; índice; reejecutado completo sin errores (≈ 2 min 40 s) |
+| `modelos/` | antes `modelo/`; nuevos: `modelo_red.keras`, `preprocesador_red.joblib`, `codificador_clases.joblib`, `metricas.json`, `predicciones_test.csv` |
+| `modelo_phishguard.pkl`, `notebooks/modelo_phishguard.pkl`, `notebooks/modelo/` | eliminados (copias) |
+| `app.py` | ruta del modelo |
+| `notebooks/02_Modelado_PhishGuard.ipynb` | celda de exportación |
+| `docs/PLAN_FASES.md`, `docs/PROGRESO.md` | ajuste y este registro |
+
+### Métricas en test (1 000 filas, clase phishing, umbral 0.5)
+
+| Modelo | accuracy | precision | recall | F1 | FP | FN |
+|---|---|---|---|---|---|---|
+| Red neuronal (E1) | 0.8530 | 0.9474 | 0.6545 | 0.7742 | 14 | 133 |
+| Random Forest (RDA1) | 0.8390 | 0.9409 | 0.6208 | 0.7480 | 15 | 146 |
+| Reg. logística (ref., solo notebook) | 0.8430 | 0.8851 | 0.6805 | 0.7695 | 34 | 123 |
+
+Matrices: red `[[601, 14], [133, 252]]` · RF `[[600, 15], [146, 239]]`.
+
+**McNemar exacta:** solo la red acierta 30, solo el RF acierta 16 → **p = 0.054**, sin diferencia significativa. De los desacuerdos en phishing, la red gana 19 y el RF 6; en legítimas, 11 frente a 10.
+
+**Hosting compartido (auditoría 2.6):**
+
+| Subgrupo | filas | phishing | recall red | recall RF |
+|---|---|---|---|---|
+| Dominio registrable en train | 167 | 164 | 1.000 | 1.000 |
+| Fuera de ese grupo | 833 | 221 | 0.398 | 0.339 |
+| `hosting_gratuito = 1` | 131 | 131 | 1.000 | 1.000 |
+| `hosting_gratuito = 0` | 869 | 254 | 0.476 | 0.425 |
+
+La red y el RF coinciden en el 95.4 % de las URLs (Spearman 0.80). Ninguno de los dos detecta 127 de las 385 URLs de phishing.
+
+### Conclusión (resumen)
+Empatan estadísticamente. La red es algo mejor en las cuatro métricas y la diferencia está en phishing fuera del hosting gratuito, con las mismas falsas alarmas. Ambas aprendieron lo mismo en lo esencial, y la limitación (recall bajo fuera del hosting compartido) es de las variables, no del modelo. El F1 de la red baja de 0.795 en validación a 0.774 en test, como se esperaba.
+
+### Cosas a recordar
+- `metricas.json` lleva la fecha de ejecución: cambia cada vez que se corre el notebook.
+- Umbral del RF: `predict` elige phishing si p > 0.5 (comprobado con `assert`); la red, si p ≥ 0.5. Solo difieren en p = 0.5 exacto, que no ocurre en test.
+- La salida del notebook muestra Python 3.13.18 (contenedor). Al reejecutarlo en tu PC, comprueba que la tabla de test y McNemar no cambian.
+- Las rutas de `features.py`, `DEMO.md` y `COMO_EJECUTAR.md` no mencionaban `modelo/`; no se tocaron.
+
+### Qué sigue
+Fase 6 (app): cargar red + preprocesador + RF desde `modelos/`, dos tarjetas, coincidencia, tabla desde `metricas.json`, `requirements.txt` con las versiones de tu PC y README.
 
 ---
 

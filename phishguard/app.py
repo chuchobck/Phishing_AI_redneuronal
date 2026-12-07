@@ -14,7 +14,7 @@ Ejecutar con:  streamlit run app.py
 """
 
 import html
-import os
+from pathlib import Path
 from urllib.parse import quote
 
 import joblib
@@ -22,6 +22,9 @@ import pandas as pd
 import streamlit as st
 
 import features  # Normalización del host y extracción de las 13 variables
+
+# Única carpeta de modelos, relativa a este archivo (funciona desde cualquier directorio)
+DIR_MODELOS = Path(__file__).parent / "modelos"
 
 # Ejemplos para la prueba rápida y la sustentación
 EJEMPLO_PHISHING = "paypal-secure-login.firebaseapp.com/verify"
@@ -224,13 +227,10 @@ ESTILOS = ESTILOS.replace("__ICONO_ALERTA__", quote(_SVG_ALERTA)).replace(
 @st.cache_resource
 def cargar_modelo():
     """Carga el pipeline una sola vez (caché entre interacciones)."""
-    rutas_posibles = ["modelo/modelo_phishguard.pkl", "modelo_phishguard.pkl"]
-    for ruta in rutas_posibles:
-        if os.path.exists(ruta):
-            return joblib.load(ruta)
-    raise FileNotFoundError(
-        "No se encontró 'modelo_phishguard.pkl' en 'modelo/' ni en la carpeta raíz."
-    )
+    ruta = DIR_MODELOS / "modelo_phishguard.pkl"
+    if not ruta.exists():
+        raise FileNotFoundError(f"No se encontró el modelo en '{ruta}'.")
+    return joblib.load(ruta)
 
 
 # ---------------------------------------------------------------------------

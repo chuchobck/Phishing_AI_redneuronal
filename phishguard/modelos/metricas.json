@@ -1,0 +1,80 @@
+{
+  "fecha": "2026-12-07",
+  "semilla": 42,
+  "umbral": 0.5,
+  "clases": {
+    "0": "Legítima",
+    "1": "Phishing"
+  },
+  "datos": {
+    "archivo": "data/phishguard_muestra.csv",
+    "filas_train": 4000,
+    "filas_test": 1000,
+    "validation_split": 0.2
+  },
+  "red_neuronal": {
+    "archivo": "modelo_red.keras",
+    "preprocesador": "preprocesador_red.joblib",
+    "arquitectura": "192 entradas -> Dense(32, relu) -> Dense(1, sigmoid)",
+    "parametros": 6209,
+    "epochs": 25,
+    "batch_size": 32,
+    "optimizador": "adam",
+    "perdida": "binary_crossentropy",
+    "validacion": {
+      "accuracy": 0.86875,
+      "precision": 0.935484,
+      "recall": 0.690476,
+      "f1": 0.794521
+    },
+    "test": {
+      "accuracy": 0.853,
+      "precision": 0.947368,
+      "recall": 0.654545,
+      "f1": 0.774194,
+      "matriz_confusion": [
+        [
+          601,
+          14
+        ],
+        [
+          133,
+          252
+        ]
+      ]
+    }
+  },
+  "random_forest": {
+    "archivo": "modelo_phishguard.pkl",
+    "test": {
+      "accuracy": 0.839,
+      "precision": 0.940945,
+      "recall": 0.620779,
+      "f1": 0.748044,
+      "matriz_confusion": [
+        [
+          600,
+          15
+        ],
+        [
+          146,
+          239
+        ]
+      ]
+    }
+  },
+  "mcnemar": {
+    "solo_red_acierta": 30,
+    "solo_rf_acierta": 16,
+    "p_valor": 0.054076
+  },
+  "versiones": {
+    "python": "3.13.18",
+    "tensorflow": "2.21.0",
+    "keras": "3.15.1",
+    "scikit-learn": "1.9.1",
+    "numpy": "2.5.3",
+    "pandas": "3.0.5",
+    "joblib": "1.6.0"
+  }
+}
